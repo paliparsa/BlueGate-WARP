@@ -83,12 +83,11 @@ const BLUEGATE_ALLOWED_CONFIG_FIELDS: &[&str] = &[
     "ServerEntrySignaturePublicKey",
 ];
 
-fn bluegate_config_error(reason: &str) -> crate::error::Error {{
+fn bluegate_config_error(reason: &str) -> PsiphonError {{
     PsiphonError::Config {{
         path: "runtime Psiphon config".into(),
         reason: reason.into(),
     }}
-    .into()
 }}
 
 fn bluegate_sha256_hex(value: &str) -> String {{
@@ -113,9 +112,7 @@ fn bluegate_validate_base_config(
 ) -> Result<()> {{
     for key in object.keys() {{
         if !BLUEGATE_ALLOWED_CONFIG_FIELDS.contains(&key.as_str()) {{
-            return Err(bluegate_config_error(
-                "config contains a field that is not allowed",
-            ));
+            return Err(bluegate_config_error("config contains a field that is not allowed").into());
         }}
     }}
     Ok(())
@@ -129,7 +126,7 @@ fn bluegate_validate_identity(
             .and_then(|v| v.as_str())
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
-            .ok_or_else(|| bluegate_config_error("missing Psiphon identity field"))
+            .ok_or_else(|| crate::error::AetherError::from(bluegate_config_error("missing Psiphon identity field")))
     }};
     let channel = string_field("PropagationChannelId")?;
     let sponsor = string_field("SponsorId")?;
@@ -137,24 +134,24 @@ fn bluegate_validate_identity(
     let urls = map
         .get("RemoteServerListURLs")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| bluegate_config_error("missing RemoteServerListURLs"))?;
+        .ok_or_else(|| crate::error::AetherError::from(bluegate_config_error("missing RemoteServerListURLs")))?;
     if urls.is_empty() {{
-        return Err(bluegate_config_error("missing RemoteServerListURLs"));
+        return Err(bluegate_config_error("missing RemoteServerListURLs").into());
     }}
     let mut url_values = Vec::new();
     for entry in urls {{
         let object = entry
             .as_object()
-            .ok_or_else(|| bluegate_config_error("invalid RemoteServerListURLs"))?;
+            .ok_or_else(|| crate::error::AetherError::from(bluegate_config_error("invalid RemoteServerListURLs")))?;
         if object.len() != 1 {{
-            return Err(bluegate_config_error("invalid RemoteServerListURLs"));
+            return Err(bluegate_config_error("invalid RemoteServerListURLs").into());
         }}
         let url = object
             .get("URL")
             .and_then(|v| v.as_str())
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
-            .ok_or_else(|| bluegate_config_error("invalid RemoteServerListURLs"))?;
+            .ok_or_else(|| crate::error::AetherError::from(bluegate_config_error("invalid RemoteServerListURLs")))?;
         url_values.push(url);
     }}
     if url_values.len() == 1 {{
@@ -169,26 +166,20 @@ fn bluegate_validate_identity(
         if bluegate_sha256_hex(&url_values[0]) == BLUEGATE_PUBLIC_LIST_SHA256
             || bluegate_sha256_hex(&sign_key) == BLUEGATE_PUBLIC_KEY_SHA256
         {{
-            return Err(bluegate_config_error(
-                "mixed public Psiphon config; refusing",
-            ));
+            return Err(bluegate_config_error("mixed public Psiphon config; refusing").into());
         }}
     }} else if url_values
         .iter()
         .any(|url| bluegate_sha256_hex(url) == BLUEGATE_PUBLIC_LIST_SHA256)
         || bluegate_sha256_hex(&sign_key) == BLUEGATE_PUBLIC_KEY_SHA256
     {{
-        return Err(bluegate_config_error(
-            "mixed public Psiphon config; refusing",
-        ));
+        return Err(bluegate_config_error("mixed public Psiphon config; refusing").into());
     }}
     if bluegate_is_placeholder(&channel)
         || bluegate_is_placeholder(&sponsor)
         || bluegate_is_placeholder(&sign_key)
     {{
-        return Err(bluegate_config_error(
-            "missing or placeholder Psiphon identity; refusing upstream defaults",
-        ));
+        return Err(bluegate_config_error("missing or placeholder Psiphon identity; refusing upstream defaults").into());
     }}
     for key in [
         "RemoteServerListDownloadFilename",
@@ -196,14 +187,14 @@ fn bluegate_validate_identity(
     ] {{
         if let Some(value) = map.get(key) {{
             if value.as_str().is_none_or(|v| bluegate_is_placeholder(v)) {{
-                return Err(bluegate_config_error("invalid Psiphon config field"));
+                return Err(bluegate_config_error("invalid Psiphon config field").into());
             }}
         }}
     }}
     if let Some(value) = map.get("ObfuscatedServerListRootURLs") {{
         let roots = value
             .as_array()
-            .ok_or_else(|| bluegate_config_error("invalid Psiphon config field"))?;
+            .ok_or_else(|| crate::error::AetherError::from(bluegate_config_error("invalid Psiphon config field")))?;
         if roots.iter().any(|entry| {{
             entry
                 .as_object()
@@ -215,7 +206,7 @@ fn bluegate_validate_identity(
                             .is_none_or(|v| v.trim().is_empty())
                 }})
         }}) {{
-            return Err(bluegate_config_error("invalid Psiphon config field"));
+            return Err(bluegate_config_error("invalid Psiphon config field").into());
         }}
     }}
     Ok(())

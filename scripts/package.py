@@ -37,7 +37,7 @@ def capability(t, p, files):
     # toolchains, archive hashes) lives in the release provenance.json.
     return {
         "schemaVersion": 1,
-        "engineRelease": p.get("ENGINE_RELEASE", "bluegate-v2.5.0-2"),
+        "engineRelease": p.get("ENGINE_RELEASE", "bluegate-v2.5.0-3"),
         "helper": {"name": "psiphon-tunnel-core", "required": True,
                    "relativePath": "pt/psiphon-tunnel-core" + t["exe"]},
         "psiphon": {"bakedIdentity": False, "bakedServerList": False,

@@ -58,7 +58,7 @@ def test_capability_contents():
         import release
         for t in TARGETS:
             cap = release.check_archive(dist / t["archive"])
-            assert cap["engineRelease"] == "bluegate-v2.5.0-2"
+            assert cap["engineRelease"] == "bluegate-v2.5.0-3"
             assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
                                       "runtimeConfigRequired": True, "publicBootstrap": True,
                                       "dedicatedConfigSupported": True}
@@ -85,6 +85,13 @@ def test_workflow_covers_all_archives():
     wf = (ROOT / ".github/workflows/build.yml").read_text()
     for t in TARGETS:
         assert t["archive"] in wf and t["id"] in wf and t["runner"] in wf
+    # Compile gate (incl. Windows) must pass before the 8-arch matrix;
+    # assemble/release still require the complete matrix, Windows included.
+    assert "compile-gate:" in wf
+    assert "needs: compile-gate" in wf
+    assert "windows-2025" in wf
+    assert "cargo test --locked --no-default-features --lib bluegate_" in wf
+    assert "needs: build" in wf and "needs: assemble" in wf
 
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):

@@ -92,6 +92,13 @@ def test_patch_public_bootstrap_contract():
         for field in ("LimitTunnelProtocols", "DisableTactics",
                       "ListenInterface", "UpstreamProxyURL"):
             assert field in out  # rejected-field Rust test
+        # Regression (build-engine #3): pinned Aether has no
+        # crate::error::Error; Result<T> is Result<T, AetherError> and
+        # PsiphonError converts into it. Helper must return PsiphonError
+        # and call sites convert with .into() (same on Windows).
+        assert "crate::error::Error" not in out
+        assert "fn bluegate_config_error(reason: &str) -> PsiphonError" in out
+        assert "crate::error::AetherError::from(bluegate_config_error(" in out
         assert "bluegate_public_bootstrap_exact_tuple_is_accepted" in out
         assert "bluegate_mixed_or_placeholder_identity_is_rejected" in out
         assert "bluegate_dedicated_identity_and_allowlist" in out

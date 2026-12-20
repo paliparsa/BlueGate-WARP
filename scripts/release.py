@@ -57,7 +57,7 @@ def check_archive(path: Path):
     assert set(cap) == {"schemaVersion", "engineRelease", "helper", "psiphon",
                         "runtime", "configFields", "protocols"}, "capability fields"
     assert cap["schemaVersion"] == 1
-    assert cap["engineRelease"] == PINS.get("ENGINE_RELEASE", "bluegate-v2.5.0-2")
+    assert cap["engineRelease"] == PINS.get("ENGINE_RELEASE", "bluegate-v2.5.0-3")
     assert cap["helper"] == {"name": "psiphon-tunnel-core", "required": True,
                              "relativePath": f"pt/psiphon-tunnel-core{exe}"}
     assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
