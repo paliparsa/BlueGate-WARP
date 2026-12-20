@@ -63,7 +63,7 @@ def check_archive(path: Path):
     assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
                               "authorizedConfigRequired": True}
     assert cap["runtime"] == {"staticCpp": True, "requiresLibcxxShared": False}
-    assert {x["name"] for x in cap["protocols"]} == {"masque", "wg", "gool", "mim", "wg-over-masque"}
+    assert {x["name"] for x in cap["protocols"]} == {"masque", "wg", "gool", "mim", "gool-classic"}
     return cap
 
 def collect(d: Path):

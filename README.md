@@ -21,14 +21,14 @@ in the resolved dependency graph.
 
 | Archive | Runner | Notes |
 |---|---|---|
-| `aether-android-arm64-v8a.tar.gz` | ubuntu-22.04 + NDK r26d | API 24 |
-| `aether-android-armeabi-v7a.tar.gz` | ubuntu-22.04 + NDK r26d | API 24, GOARM=7 |
-| `aether-android-x86_64.tar.gz` | ubuntu-22.04 + NDK r26d | API 24 |
+| `aether-android-arm64-v8a.tar.gz` | ubuntu-22.04 + NDK r27c | API 24 |
+| `aether-android-armeabi-v7a.tar.gz` | ubuntu-22.04 + NDK r27c | API 24, GOARM=7 |
+| `aether-android-x86_64.tar.gz` | ubuntu-22.04 + NDK r27c | API 24 |
 | `aether-linux-x86_64.tar.gz` | ubuntu-22.04 | glibc ≤ 2.35, checked |
 | `aether-linux-arm64.tar.gz` | ubuntu-22.04-arm | glibc ≤ 2.35, checked |
-| `aether-macos-arm64.tar.gz` | macos-14 | deployment target 11.0 |
-| `aether-macos-x86_64.tar.gz` | macos-14 (cross) | deployment target 11.0 |
-| `aether-windows-x86_64.zip` | windows-2022 | MSVC + NASM |
+| `aether-macos-arm64.tar.gz` | macos-15 | deployment target 11.0 |
+| `aether-macos-x86_64.tar.gz` | macos-15 (cross) | deployment target 11.0 |
+| `aether-windows-x86_64.zip` | windows-2025 | MSVC + NASM |
 
 **Android API 24, not upstream's 29.** The client's `minSdk` is
 `maxOf(24, flutter.minSdkVersion)`; upstream Aether release CI builds at
@@ -81,6 +81,6 @@ authorized config (`AETHER_PSIPHON_CONFIG`) and fail closed without it.
 Pinned source commits, `--locked` Cargo builds, fixed
 `SOURCE_DATE_EPOCH`, deterministic archives (sorted entries, uid/gid 0,
 zeroed gzip/zip timestamps, fixed modes). Toolchain versions are pinned
-where upstream pins them (Go 1.26, NDK r26d, cargo-ndk); Rust stable is
+where upstream pins them (Go 1.26, NDK r27c, cargo-ndk); Rust stable is
 recorded in CI logs — pinning an exact Rust version is a deliberate future
 bump in `pins.env` + workflow together, since Aether tracks latest stable.

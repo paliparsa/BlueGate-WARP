@@ -78,7 +78,9 @@ for path in sys.argv[1:3]:
     notes = subprocess.check_output(["readelf", "-n", path], text=True, errors="replace")
     m = re.search(r"android\.ident.*?api level:\s*(\d+)", notes, re.S | re.I) or \
         re.search(r"\.note\.android\.ident.*?(\d+)", notes, re.S)
-    if m and int(m.group(1)) > api_max:
+    if not m:
+        sys.exit(f"build: {path} has no parsable Android API note; refusing to guess")
+    if int(m.group(1)) > api_max:
         sys.exit(f"build: {path} needs Android API {m.group(1)} > {api_max}")
     dyn = subprocess.check_output(["readelf", "-d", path], text=True, errors="replace")
     if "libc++_shared.so" in dyn:
