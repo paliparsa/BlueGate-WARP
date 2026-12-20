@@ -1,60 +1,53 @@
-# Authorized Psiphon config: isolation contract
+# Psiphon config: runtime isolation contract
 
 ## Rule
 
-The engine build embeds **no** Psiphon identity: no PropagationChannelId, no
-SponsorId, no server list, no server entries, no signing key, and no
-placeholder/fake values either. CI needs no Psiphon secret and must stay
-that way — an archive built by anyone from this repo is identical in this
-respect.
+The engine archive embeds **no** Psiphon identity or server list:
+`capability.json` declares `bakedIdentity: false`,
+`bakedServerList: false`, `runtimeConfigRequired: true`,
+`publicBootstrap: true`, and `dedicatedConfigSupported: true`.
+CI needs no Psiphon secret.
 
-## The upstream-defaults trap (read this)
+At runtime the BlueGate core supplies one of:
 
-Pinned Aether v2.5.0 (`aether/src/psiphon.rs`) contains its **own** upstream
-default PropagationChannelId / SponsorId / remote server-list URL / signature
-key, used when nothing overrides them. Those values are not reproduced here
-and are **not** BlueGate's authorized config. Shipping the binary without an
-override would silently run on upstream's identity. Therefore:
+1. **Public bootstrap** — the exact public tuple from pinned Aether
+   v2.5.0 (placeholder IDs plus its public server-list URL/signing key).
+   This is not a dedicated or authorized BlueGate config.
+2. **Dedicated config** — non-placeholder issued identity fields.
 
-- `scripts/patch-aether.py` removes those upstream defaults at build time
-  (empty constants) and makes Aether refuse to build a Psiphon config until
-  every identity field is supplied. The client must always start aether with
-  `AETHER_PSIPHON_CONFIG` pointing to the authorized config file (JSON object).
-- The authorized config must set **all four** identity fields:
-  `PropagationChannelId`, `SponsorId`, `RemoteServerListURLs`,
-  `RemoteServerListSignaturePublicKey` (plus any other fields Psiphon's
-  issued config specifies, e.g. `ClientPlatform`/`ClientVersion` if issued).
-- If the authorized config is missing, unsigned, signature-invalid, or
-  missing any of the four fields, the client must **fail closed**: do not
-  start Psiphon mode, do not fall back to upstream defaults, surface an
-  honest error. (`capability.json` carries
-  `authorized_config_required_at_runtime: true` and
-  `upstream_embedded_defaults_present: false` so the client can assert this.)
-- Env overrides exist for all four fields (the patch adds
-  `AETHER_PSIPHON_SERVER_LIST_SIGNATURE_KEY`); they are not the delivery path.
+The patched engine contains only SHA-256 hashes of the public tuple and
+its list/key components. It accepts the public values only as the exact
+complete tuple; mixed public/dedicated values, other placeholders, and
+missing fields fail closed. There is no baked fallback: without a runtime
+config, Psiphon mode refuses to start.
 
-## Secret / config names (exact)
+## Config-file allowlist
 
-Delivery is shop → client over the existing authenticated license channel,
-never through this repo, CI, or the archives:
+`AETHER_PSIPHON_CONFIG` may contain only:
 
-| Name | Where it lives | Secret? |
-|---|---|---|
-| `BLUEGATE_PSIPHON_CONFIG_JSON` | Shop server secret store; the issued authorized config JSON | **Yes** |
-| `BLUEGATE_PSIPHON_CONFIG_SIGNING_KEY` | Shop server secret store; signs the config payload for clients | **Yes** |
-| `BLUEGATE_PSIPHON_CONFIG_PUBLIC_KEY` | Pinned in the client app; verifies the signed config | No (public key) |
-| `AETHER_PSIPHON_CONFIG` | Runtime env var set by the client to the verified config file path | Path only |
+- `PropagationChannelId`
+- `SponsorId`
+- `RemoteServerListURLs`
+- `RemoteServerListSignaturePublicKey`
+- `ObfuscatedServerListRootURLs`
+- `RemoteServerListDownloadFilename`
+- `ServerEntrySignaturePublicKey`
 
-The config file itself is written by the client to app-private storage with
-owner-only permissions, is never logged, never shown in UI, and its fields
-are locked (not user-editable; see `config_schema.locked_fields` in
-`capability.json`). User-editable surface stays: mode, protocol, Psiphon
-region, WARP endpoint profile.
+Unknown or dangerous fields (for example `LimitTunnelProtocols`,
+`DisableTactics`, `ListenInterface`, or `UpstreamProxyURL`) are rejected,
+not overlaid. The client additionally sanitizes the config, writes it to
+private storage, never logs/shows/exports it, and deletes it on stop.
+
+## Dedicated delivery
+
+A future dedicated config must be delivered over an authenticated channel,
+never through this repo, CI, or archives. It overrides the public
+bootstrap in the client; a broken dedicated delivery must fail closed
+rather than silently downgrade.
 
 ## Permission scope
 
-Psiphon use requires Psiphon's permission covering the actual offering
-(commercial/license-gated use, routes, region choice, issued IDs, authorized
-server list/signing key, brand use). The issued config must match that
-scope; if the issued config and the permission disagree, stop and resolve
-before release. Nothing in this repo grants or evidences that permission.
+Public bootstrap does not evidence Psiphon permission for a commercial or
+license-gated offering. Dedicated use still requires permission covering
+the actual offering, routes, region choice, issued IDs, server list,
+signing key, and brand use.

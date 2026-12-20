@@ -57,11 +57,12 @@ def check_archive(path: Path):
     assert set(cap) == {"schemaVersion", "engineRelease", "helper", "psiphon",
                         "runtime", "configFields", "protocols"}, "capability fields"
     assert cap["schemaVersion"] == 1
-    assert cap["engineRelease"] == PINS.get("ENGINE_RELEASE", "bluegate-v2.5.0-1")
+    assert cap["engineRelease"] == PINS.get("ENGINE_RELEASE", "bluegate-v2.5.0-2")
     assert cap["helper"] == {"name": "psiphon-tunnel-core", "required": True,
                              "relativePath": f"pt/psiphon-tunnel-core{exe}"}
     assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
-                              "authorizedConfigRequired": True}
+                              "runtimeConfigRequired": True, "publicBootstrap": True,
+                              "dedicatedConfigSupported": True}
     assert cap["runtime"] == {"staticCpp": True, "requiresLibcxxShared": False}
     assert {x["name"] for x in cap["protocols"]} == {"masque", "wg", "gool", "mim", "gool-classic"}
     return cap
@@ -94,7 +95,9 @@ def cmd_manifest(d: Path):
             {"name": "psiphon-tunnel-core", "license": "GPL-3.0-or-later (see LICENSES/)",
              "source": PINS["PSIPHON_REPO"], "commit": PINS["PSIPHON_COMMIT"]},
         ],
-        "features": {"tor": False, "psiphon": True, "warp": True},
+        "features": {"tor": False, "psiphon": True, "warp": True,
+                     "publicBootstrap": True, "bakedIdentity": False,
+                     "bakedServerList": False, "dedicatedConfigSupported": True},
         "archives": [{"name": n, "sha256": sha256_file(present[n]),
                       "size": present[n].stat().st_size,
                       "engineRelease": caps[n]["engineRelease"]} for n in sorted(present)],

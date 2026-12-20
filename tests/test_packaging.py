@@ -42,6 +42,9 @@ def test_full_release_and_determinism():
         assert len(sums) == 8
         prov = json.loads((dist / "provenance.json").read_text())
         assert len(prov["archives"]) == 8 and prov["features"]["tor"] is False
+        assert prov["features"]["publicBootstrap"] is True
+        assert prov["features"]["bakedIdentity"] is False
+        assert prov["features"]["bakedServerList"] is False
         # Determinism: repackage one target, byte-identical archive.
         t = TARGETS[0]; out2 = base / "again"; out2.mkdir()
         run("scripts/package.py", "--target", t["id"],
@@ -55,9 +58,10 @@ def test_capability_contents():
         import release
         for t in TARGETS:
             cap = release.check_archive(dist / t["archive"])
-            assert cap["engineRelease"] == "bluegate-v2.5.0-1"
+            assert cap["engineRelease"] == "bluegate-v2.5.0-2"
             assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
-                                      "authorizedConfigRequired": True}
+                                      "runtimeConfigRequired": True, "publicBootstrap": True,
+                                      "dedicatedConfigSupported": True}
             assert cap["helper"]["relativePath"] == "pt/psiphon-tunnel-core" + t["exe"]
             assert "region" in cap["configFields"]
 

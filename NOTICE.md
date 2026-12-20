@@ -23,8 +23,8 @@ standard library) and `LICENSES/psiphon-tunnel-core-THIRD-PARTY-NOTICES.txt`
 Tor is **not** included: aether is built with no Cargo features (its `tor`
 feature and the lyrebird pluggable transport are excluded).
 
-No Psiphon credentials, propagation/sponsor IDs, server list or server
-entries are embedded by this build. See `docs/CONFIG.md` in the engine
-repository: the authorized config is supplied at runtime, signed, and the
-client must fail closed without it. Upstream Aether's own built-in default
-Psiphon values are not BlueGate's authorized config and must not be used.
+No Psiphon identity, server list or server entries are embedded by this
+build. See `docs/CONFIG.md` in the engine repository: the client supplies
+the exact public bootstrap tuple or a dedicated config at runtime, and the
+engine fails closed without one. The public bootstrap is not a dedicated
+or authorized BlueGate config.

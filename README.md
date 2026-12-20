@@ -71,10 +71,12 @@ no public release is published by the workflow.
 
 ## Psiphon config
 
-No credentials, IDs, server list or placeholders are embedded — see
-[`docs/CONFIG.md`](docs/CONFIG.md). Pinned Aether contains upstream default
-Psiphon identity values; the client must override them with the signed
-authorized config (`AETHER_PSIPHON_CONFIG`) and fail closed without it.
+No identity or server list is embedded — see
+[`docs/CONFIG.md`](docs/CONFIG.md). At runtime the client supplies either
+the exact public bootstrap tuple from pinned Aether v2.5.0 (not a dedicated
+BlueGate config) or a dedicated config via `AETHER_PSIPHON_CONFIG`.
+Mixed/placeholder values and unknown config fields fail closed; there is
+no baked fallback.
 
 ## Reproducibility
 
