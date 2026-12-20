@@ -13,8 +13,38 @@ permissions:
   contents: read
 
 jobs:
+  compile-gate:
+    name: Compile gate (${{ matrix.id }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: linux-x86_64, runner: ubuntu-24.04 }
+          - { id: windows-x86_64, runner: windows-2025 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.92.0", components: rustfmt }
+      - name: Preflight rustfmt (required by boring-sys bindgen)
+        shell: bash
+        run: rustfmt --version
+      - uses: lukka/get-cmake@latest
+      - name: Install NASM (Windows, BoringSSL)
+        if: runner.os == 'Windows'
+        uses: ilammy/setup-nasm@v1
+      - name: Patch pinned Aether and compile-check (incl. cfg tests)
+        shell: bash
+        run: |
+          bash scripts/fetch-sources.sh .work/src
+          python3 scripts/patch-aether.py .work/src/aether
+          cd .work/src/aether/aether
+          cargo test --locked --no-default-features --lib bluegate_
+          cargo check --locked --no-default-features --bin aether
   build:
     name: Build ${{ matrix.archive }}
+    needs: compile-gate
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
