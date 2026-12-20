@@ -35,7 +35,10 @@ jobs:
         shell: bash
         run: python3 -m pytest tests/ -q || python3 tests/test_packaging.py
       - uses: dtolnay/rust-toolchain@master
-        with: { toolchain: "1.92.0", targets: "${{ matrix.rust_target }}" }
+        with: { toolchain: "1.92.0", targets: "${{ matrix.rust_target }}", components: rustfmt }
+      - name: Preflight rustfmt (required by boring-sys bindgen)
+        shell: bash
+        run: rustfmt --version
       - uses: actions/setup-go@v5
         with: { go-version: "1.26.12" }
       - uses: lukka/get-cmake@latest
@@ -53,7 +56,7 @@ jobs:
       - name: Record toolchain versions
         shell: bash
         run: |
-          rustc --version; cargo --version; go version; cmake --version | head -1
+          rustc --version; cargo --version; rustfmt --version; go version; cmake --version | head -1
           python3 --version; git --version
       - name: Build ${{ matrix.id }} (Aether no-Tor + Psiphon helper, API 24 on Android)
         shell: bash
