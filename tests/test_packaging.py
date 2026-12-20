@@ -55,11 +55,11 @@ def test_capability_contents():
         import release
         for t in TARGETS:
             cap = release.check_archive(dist / t["archive"])
-            assert cap["features"] == {"warp": True, "psiphon": True, "tor": False,
-                "cargo_features": [], "helper": "pt/psiphon-tunnel-core" + t["exe"]}
-            assert "psiphon_sponsor_id" in cap["config_schema"]["locked_fields"]
-            assert "psiphon_region" in cap["config_schema"]["editable_fields"]
-            if t["os"] == "android": assert cap["target"]["android_api"] == 24
+            assert cap["engineRelease"] == "bluegate-v2.5.0-1"
+            assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
+                                      "authorizedConfigRequired": True}
+            assert cap["helper"]["relativePath"] == "pt/psiphon-tunnel-core" + t["exe"]
+            assert "region" in cap["configFields"]
 
 def test_incomplete_fails():
     with tempfile.TemporaryDirectory() as td:

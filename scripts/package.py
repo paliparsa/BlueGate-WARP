@@ -32,45 +32,22 @@ FORBIDDEN_NAMES = {"lyrebird", "lyrebird.exe", "tor", "tor.exe"}
 FORBIDDEN_SUBSTR = ("psiphon-config", "authorized-config", "server-entries", "server_entries")
 
 def capability(t, p, files):
+    # Exact contract the client verifies (extract-warp-engine.py /
+    # core/internal/warp/aether_config.go). Provenance (source commits,
+    # toolchains, archive hashes) lives in the release provenance.json.
     return {
-        "schema_version": 1,
-        "engine": "aether",
-        "engine_version": p["AETHER_VERSION"],
-        "target": {"id": t["id"], "os": t["os"], "arch": t["arch"],
-                   "rust_target": t["rust_target"],
-                   "android_api": int(p["ANDROID_API"]) if t["os"] == "android" else None,
-                   "macos_deployment_target": p["MACOS_DEPLOYMENT_TARGET"] if t["os"] == "macos" else None,
-                   "linux_glibc_max": p["LINUX_GLIBC_MAX"] if t["os"] == "linux" else None},
-        "archive": t["archive"],
-        "sources": {
-            "aether": {"repo": p["AETHER_REPO"], "commit": p["AETHER_COMMIT"], "version": p["AETHER_VERSION"], "license": "AGPL-3.0-only"},
-            "psiphon_tunnel_core": {"repo": p["PSIPHON_REPO"], "commit": p["PSIPHON_COMMIT"], "license": "GPL-3.0-or-later (see LICENSES/)"},
-        },
-        "features": {"warp": True, "psiphon": True, "tor": False,
-                     "cargo_features": [], "helper": "pt/psiphon-tunnel-core" + t["exe"]},
-        "psiphon_config": {
-            "embedded_authorized_config": False,
-            "authorized_config_required_at_runtime": True,
-            "upstream_embedded_defaults_present": False,
-            "note": ("Pinned Aether contains its own upstream default Psiphon identity/server-list "
-                     "values. They are NOT BlueGate's authorized config and must never be used: "
-                     "the client must supply the signed authorized config (AETHER_PSIPHON_CONFIG) "
-                     "overriding PropagationChannelId, SponsorId, RemoteServerListURLs and "
-                     "RemoteServerListSignaturePublicKey, and fail closed if it is absent/invalid. "
-                     "See docs/CONFIG.md."),
-            "config_env": "AETHER_PSIPHON_CONFIG",
-            "required_config_fields": ["PropagationChannelId", "SponsorId",
-                                       "RemoteServerListURLs", "RemoteServerListSignaturePublicKey"],
-        },
-        "config_schema": {
-            "schema_version": 1,
-            "editable_fields": ["mode", "protocol", "psiphon_region", "warp_endpoint_profile"],
-            "locked_fields": ["warp_private_key", "psiphon_propagation_channel_id", "psiphon_sponsor_id",
-                              "psiphon_server_list", "psiphon_server_entries", "helper_path",
-                              "local_socks_port", "raw_aether_flags", "raw_psiphon_json"],
-        },
-        "files": files,  # path -> {sha256, size}; capability.json itself excluded
-        "source_date_epoch": int(p["SOURCE_DATE_EPOCH"]),
+        "schemaVersion": 1,
+        "engineRelease": p.get("ENGINE_RELEASE", "bluegate-v2.5.0-1"),
+        "helper": {"name": "psiphon-tunnel-core", "required": True,
+                   "relativePath": "pt/psiphon-tunnel-core" + t["exe"]},
+        "psiphon": {"bakedIdentity": False, "bakedServerList": False,
+                    "authorizedConfigRequired": True},
+        "runtime": {"staticCpp": True, "requiresLibcxxShared": False},
+        "configFields": ["schemaVersion", "protocol", "transport", "placement",
+                         "region", "mode", "scan", "obfuscation", "ipVersion",
+                         "exitLoc", "advanced"],
+        "protocols": [{"name": n} for n in
+                      ("masque", "wg", "gool", "mim", "wg-over-masque")],
     }
 
 def main():

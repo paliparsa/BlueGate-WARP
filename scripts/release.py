@@ -54,22 +54,16 @@ def check_archive(path: Path):
     if not any(r.startswith("LICENSES/psiphon-tunnel-core-") for r in lic):
         raise ValueError(f"{path.name}: missing psiphon-tunnel-core license")
     cap = json.loads(files["capability.json"])
-    assert cap["schema_version"] == 1 and cap["archive"] == path.name
-    assert cap["target"]["id"] == t["id"] and cap["target"]["rust_target"] == t["rust_target"]
-    assert cap["features"]["tor"] is False and cap["features"]["psiphon"] is True
-    assert cap["features"]["cargo_features"] == []
-    assert cap["sources"]["aether"]["commit"] == PINS["AETHER_COMMIT"]
-    assert cap["sources"]["psiphon_tunnel_core"]["commit"] == PINS["PSIPHON_COMMIT"]
-    assert cap["psiphon_config"]["embedded_authorized_config"] is False
-    assert cap["psiphon_config"]["authorized_config_required_at_runtime"] is True
-    if t["os"] == "android":
-        assert cap["target"]["android_api"] == int(PINS["ANDROID_API"]), "android api drift"
-    for rel, meta in cap["files"].items():
-        if rel not in files: raise ValueError(f"{path.name}: capability lists absent {rel}")
-        if sha256_bytes(files[rel]) != meta["sha256"] or len(files[rel]) != meta["size"]:
-            raise ValueError(f"{path.name}: hash/size mismatch for {rel}")
-    if set(cap["files"]) != set(files) - {"capability.json"}:
-        raise ValueError(f"{path.name}: capability file list != archive contents")
+    assert set(cap) == {"schemaVersion", "engineRelease", "helper", "psiphon",
+                        "runtime", "configFields", "protocols"}, "capability fields"
+    assert cap["schemaVersion"] == 1
+    assert cap["engineRelease"] == PINS.get("ENGINE_RELEASE", "bluegate-v2.5.0-1")
+    assert cap["helper"] == {"name": "psiphon-tunnel-core", "required": True,
+                             "relativePath": f"pt/psiphon-tunnel-core{exe}"}
+    assert cap["psiphon"] == {"bakedIdentity": False, "bakedServerList": False,
+                              "authorizedConfigRequired": True}
+    assert cap["runtime"] == {"staticCpp": True, "requiresLibcxxShared": False}
+    assert {x["name"] for x in cap["protocols"]} == {"masque", "wg", "gool", "mim", "wg-over-masque"}
     return cap
 
 def collect(d: Path):
@@ -93,7 +87,7 @@ def cmd_manifest(d: Path):
         "source_date_epoch": int(PINS["SOURCE_DATE_EPOCH"]),
         "pins": {k: PINS[k] for k in ("AETHER_REPO", "AETHER_COMMIT", "AETHER_VERSION",
                  "PSIPHON_REPO", "PSIPHON_COMMIT", "ANDROID_API", "ANDROID_NDK_VERSION",
-                 "GO_VERSION", "MACOS_DEPLOYMENT_TARGET", "LINUX_GLIBC_MAX")},
+                 "GO_VERSION", "RUST_VERSION", "ENGINE_RELEASE", "MACOS_DEPLOYMENT_TARGET", "LINUX_GLIBC_MAX")},
         "packages": [
             {"name": "aether", "version": PINS["AETHER_VERSION"], "license": "AGPL-3.0-only",
              "source": PINS["AETHER_REPO"], "commit": PINS["AETHER_COMMIT"]},
@@ -103,8 +97,7 @@ def cmd_manifest(d: Path):
         "features": {"tor": False, "psiphon": True, "warp": True},
         "archives": [{"name": n, "sha256": sha256_file(present[n]),
                       "size": present[n].stat().st_size,
-                      "target": caps[n]["target"],
-                      "files": caps[n]["files"]} for n in sorted(present)],
+                      "engineRelease": caps[n]["engineRelease"]} for n in sorted(present)],
     }
     (d / "provenance.json").write_text(json.dumps(prov, indent=2, sort_keys=True) + "\n")
     print(f"manifest: 8/8 archives, SHA256SUMS + provenance.json written in {d}")
