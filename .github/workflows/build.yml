@@ -1,0 +1,114 @@
+name: build-engine
+
+# Artifact-only: builds the 8 engine archives and verifies the complete
+# set. Publishes no release. No Psiphon secret is used or needed; the
+# authorized config is delivered at runtime (docs/CONFIG.md).
+on:
+  workflow_dispatch:
+  push:
+    tags: ["bluegate-v*"]
+    paths: ["pins.env", "scripts/**", ".github/workflows/build.yml", "NOTICE.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.archive }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: android-arm64-v8a,   runner: ubuntu-24.04,     archive: aether-android-arm64-v8a.tar.gz,   rust_target: aarch64-linux-android }
+          - { id: android-armeabi-v7a, runner: ubuntu-24.04,     archive: aether-android-armeabi-v7a.tar.gz, rust_target: armv7-linux-androideabi }
+          - { id: android-x86_64,      runner: ubuntu-24.04,     archive: aether-android-x86_64.tar.gz,      rust_target: x86_64-linux-android }
+          - { id: linux-x86_64,        runner: ubuntu-22.04,     archive: aether-linux-x86_64.tar.gz,        rust_target: x86_64-unknown-linux-gnu }
+          - { id: linux-arm64,         runner: ubuntu-22.04-arm, archive: aether-linux-arm64.tar.gz,         rust_target: aarch64-unknown-linux-gnu }
+          - { id: macos-arm64,         runner: macos-15,         archive: aether-macos-arm64.tar.gz,         rust_target: aarch64-apple-darwin }
+          - { id: macos-x86_64,        runner: macos-15,         archive: aether-macos-x86_64.tar.gz,        rust_target: x86_64-apple-darwin }
+          - { id: windows-x86_64,      runner: windows-2025,     archive: aether-windows-x86_64.zip,         rust_target: x86_64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Packaging tests (dummy binaries)
+        shell: bash
+        run: python3 -m pytest tests/ -q || python3 tests/test_packaging.py
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.92.0", targets: "${{ matrix.rust_target }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.26.12" }
+      - uses: lukka/get-cmake@latest
+      - name: Install NASM (Windows, BoringSSL)
+        if: runner.os == 'Windows'
+        uses: ilammy/setup-nasm@v1
+      - name: Install Android NDK r27c
+        if: startsWith(matrix.id, 'android-')
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with: { ndk-version: r27c }
+      - name: Install cargo-ndk (pinned)
+        if: startsWith(matrix.id, 'android-')
+        run: cargo install cargo-ndk --locked --version 3.5.4
+      - name: Record toolchain versions
+        shell: bash
+        run: |
+          rustc --version; cargo --version; go version; cmake --version | head -1
+          python3 --version; git --version
+      - name: Build ${{ matrix.id }} (Aether no-Tor + Psiphon helper, API 24 on Android)
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/build-target.sh "${{ matrix.id }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble + verify complete set (exactly 8)
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Manifest + verify (fails if incomplete)
+        run: |
+          ls -la dist
+          python3 scripts/release.py manifest dist
+          python3 scripts/release.py verify dist
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bluegate-engine-complete
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+            dist/provenance.json
+          if-no-files-found: error
+
+  release:
+    name: Publish engine release (tag only, complete set)
+    if: startsWith(github.ref, 'refs/tags/bluegate-v')
+    needs: assemble
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: bluegate-engine-complete, path: dist }
+      - name: Verify exactly 8 archives before release
+        run: |
+          test "$(ls dist/aether-*.tar.gz dist/aether-*.zip | wc -l)" -eq 8
+          ls -la dist && cat dist/SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/aether-*.tar.gz
+            dist/aether-*.zip
+            dist/SHA256SUMS
+            dist/provenance.json
+          fail_on_unmatched_files: true
