@@ -1,0 +1,7 @@
+.work/
+dist/
+__pycache__/
+*.pyc
+# Authorized Psiphon config must never enter this repo or an archive.
+*psiphon-config*.json
+authorized-config/
